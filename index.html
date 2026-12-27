@@ -13,7 +13,7 @@
       --bg-0: #0b0f14;
       --bg-1: #111720;
       --bg-2: #17202c;
-      --card: rgba(23, 32, 44, 0.92);
+      --card: rgba(23, 32, 44, 0.94);
       --border: rgba(212, 175, 95, 0.24);
       --gold: #d6b263;
       --gold-soft: rgba(214, 178, 99, 0.14);
@@ -248,6 +248,11 @@
       margin-bottom: 14px;
     }
 
+    @media (max-width: 820px) {
+      .scoreboard { grid-template-columns: 1fr; }
+      .turn-pill { justify-self: center; }
+    }
+
     .score-card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -320,4 +325,882 @@
     }
 
     .q-btn .pts { font-size: 1.15rem; font-weight: 800; color: var(--text); }
-    .q-btn .lvl { font-size: 0.72rem; color: var(--muted
+    .q-btn .lvl { font-size: 0.72rem; color: var(--muted); }
+    .q-btn.used {
+      opacity: 0.35;
+      pointer-events: none;
+      background: var(--bg-0);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 12, 0.82);
+      display: none;
+      place-items: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open { display: grid; }
+
+    .modal {
+      width: min(820px, 100%);
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+    }
+
+    .q-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .timer {
+      font-size: 1.3rem;
+      font-weight: 800;
+      color: var(--gold);
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      padding: 6px 14px;
+      border-radius: 10px;
+    }
+
+    .timer.danger { color: #ff8e8e; border-color: var(--bad); }
+
+    .q-text {
+      font-size: 1.25rem;
+      line-height: 1.65;
+      margin: 10px 0 14px;
+    }
+
+    .q-visual {
+      background: var(--bg-0);
+      border: 1px solid rgba(214, 178, 99, 0.22);
+      border-radius: 14px;
+      padding: 14px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 14px;
+    }
+
+    .answer-box {
+      display: none;
+      background: rgba(56, 178, 136, 0.12);
+      border: 1px solid rgba(56, 178, 136, 0.45);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin: 12px 0;
+      color: #c8f7e6;
+      font-size: 1.05rem;
+    }
+
+    .answer-box.show { display: block; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    th, td {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 9px 8px;
+      text-align: right;
+    }
+
+    th { color: var(--gold); }
+
+    .manual-adjust {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-top: 8px;
+    }
+
+    .manual-adjust input { width: 92px; padding: 5px 8px; font-size: 0.82rem; }
+    .manual-adjust button { padding: 5px 9px; font-size: 0.78rem; }
+
+    .hint { color: var(--muted); font-size: 0.8rem; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" id="brandLogoBox" title="شعار فوازير الغربية الثابت">
+          <svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">
+            <rect width="64" height="64" rx="14" fill="#121a24"/>
+            <circle cx="32" cy="32" r="21" fill="none" stroke="#d6b263" stroke-width="2.5"/>
+            <path d="M32 14 L37 26 L50 27 L40 35 L43 48 L32 41 L21 48 L24 35 L14 27 L27 26 Z" fill="#d6b263"/>
+          </svg>
+        </div>
+        <div>
+          <h1>فوازير الغربية</h1>
+          <p>سين جيم للجمعات • وضع أفقي • أكثر من 100 سؤال بدون تكرار</p>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <button type="button" id="btnGoSetup">الإعداد</button>
+        <button type="button" id="btnGoBoard">اللوحة</button>
+        <button type="button" id="btnOpenLogs">سجل الأدمن</button>
+        <button type="button" class="btn-bad" id="btnResetPlayed">تصفير سجل الأسئلة</button>
+      </div>
+    </header>
+
+    <section class="screen active" id="screenSetup">
+      <div class="panel">
+        <div class="panel-title">
+          <span>إعداد الفرق</span>
+          <span class="hint" id="poolStats"></span>
+        </div>
+
+        <div class="grid-2">
+          <div class="team-box">
+            <label for="teamAName">اسم الفريق الأول</label>
+            <input type="text" id="teamAName" value="النمور" />
+            <div class="row">
+              <input type="text" id="memberAInput" placeholder="أضف عضو لفريق النمور..." />
+              <button type="button" id="addMemberA">إضافة</button>
+            </div>
+            <div class="chips" id="membersAChips"></div>
+          </div>
+
+          <div class="team-box">
+            <label for="teamBName">اسم الفريق الثاني</label>
+            <input type="text" id="teamBName" value="النجوم" />
+            <div class="row">
+              <input type="text" id="memberBInput" placeholder="أضف عضو لفريق النجوم..." />
+              <button type="button" id="addMemberB">إضافة</button>
+            </div>
+            <div class="chips" id="membersBChips"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>اختر 6 فقرات للجولة (<span id="selectedCount">0</span> / 6)</span>
+          <div class="nav-actions">
+            <button type="button" id="randomCatsBtn">اختيار عشوائي</button>
+            <button type="button" class="btn-gold" id="startGameBtn">بدء التحدي</button>
+          </div>
+        </div>
+        <div class="categories-grid" id="categoriesGrid"></div>
+      </div>
+    </section>
+
+    <section class="screen" id="screenBoard">
+      <div class="scoreboard">
+        <div class="score-card turn" id="cardTeamA">
+          <div>
+            <div style="font-weight: 700;" id="boardTeamAName">النمور</div>
+            <div class="hint" id="boardTeamAMembers"></div>
+            <div class="manual-adjust">
+              <button type="button" data-adj="A" data-delta="-100">-100</button>
+              <button type="button" data-adj="A" data-delta="100">+100</button>
+              <input type="number" id="setScoreA" placeholder="تعيين" />
+              <button type="button" data-set="A">حفظ</button>
+            </div>
+          </div>
+          <div class="score-val" id="scoreA">0</div>
+        </div>
+
+        <div class="turn-pill" id="turnIndicator">دور: النمور</div>
+
+        <div class="score-card" id="cardTeamB">
+          <div>
+            <div style="font-weight: 700;" id="boardTeamBName">النجوم</div>
+            <div class="hint" id="boardTeamBMembers"></div>
+            <div class="manual-adjust">
+              <button type="button" data-adj="B" data-delta="-100">-100</button>
+              <button type="button" data-adj="B" data-delta="100">+100</button>
+              <input type="number" id="setScoreB" placeholder="تعيين" />
+              <button type="button" data-set="B">حفظ</button>
+            </div>
+          </div>
+          <div class="score-val" id="scoreB">0</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>لوحة الأسئلة (سهل 200 • متوسط 600 • صعب 900)</span>
+          <div class="nav-actions">
+            <button type="button" id="switchTurnBtn">تبديل الدور</button>
+            <button type="button" class="btn-ok" id="finishMatchBtn">إنهاء وحفظ النتيجة</button>
+          </div>
+        </div>
+        <div class="board-scroll">
+          <div class="board" id="boardGrid"></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="modal-backdrop" id="questionModal">
+      <div class="modal">
+        <div class="q-meta">
+          <div>
+            <strong id="qCatLabel" style="color: var(--gold);"></strong>
+            <span class="hint" id="qLvlLabel"></span>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <div class="timer" id="timerDisplay">30</div>
+            <button type="button" id="toggleTimerBtn">إيقاف/تشغيل</button>
+            <button type="button" class="btn-ghost" id="closeQuestionBtn">إغلاق</button>
+          </div>
+        </div>
+
+        <div class="q-text" id="qText"></div>
+        <div class="q-visual" id="qVisual" style="display: none;"></div>
+
+        <button type="button" class="btn-gold" id="revealAnswerBtn">إظهار الإجابة</button>
+        <div class="answer-box" id="qAnswer"></div>
+
+        <div class="row" style="margin-top: 14px; flex-wrap: wrap;">
+          <button type="button" class="btn-ok" id="awardTeamABtn">صح: النمور</button>
+          <button type="button" class="btn-ok" id="awardTeamBBtn">صح: النجوم</button>
+          <button type="button" class="btn-ghost" id="awardNoneBtn">لا أحد (إغلاق)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="logsModal">
+      <div class="modal">
+        <div class="q-meta">
+          <strong style="color: var(--gold);">سجل الأدمن (الجلسات المحفوظة على هذا المتصفح)</strong>
+          <button type="button" class="btn-ghost" id="closeLogsBtn">إغلاق</button>
+        </div>
+
+        <div id="adminAuthBox" class="row" style="margin-bottom: 12px;">
+          <input type="password" id="adminPinInput" placeholder="أدخل رمز الدخول" style="max-width: 240px;" />
+          <button type="button" class="btn-gold" id="unlockLogsBtn">دخول السجل</button>
+        </div>
+
+        <div id="logsContent" style="display: none;">
+          <p class="hint">هذا السجل يحفظ الجلسات على المتصفح الحالي فقط.</p>
+          <table>
+            <thead>
+              <tr>
+                <th>التاريخ</th>
+                <th>الفرق</th>
+                <th>النتيجة</th>
+                <th>الفائز</th>
+              </tr>
+            </thead>
+            <tbody id="logsTableBody"></tbody>
+          </table>
+          <div class="row" style="margin-top: 12px;">
+            <button type="button" class="btn-bad" id="clearLogsBtn">مسح السجل</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const STORAGE_KEY = "fawazeer_gharbiya_v4";
+      const ADMIN_PIN = "Op2d";
+
+      const artTrophy = `<svg viewBox="0 0 220 120" width="240" height="130"><rect width="220" height="120" rx="12" fill="#101822" stroke="#d6b263" stroke-opacity="0.35"/><path d="M82 28 H138 V54 C138 73 125 84 110 84 C95 84 82 73 82 54 Z" fill="none" stroke="#d6b263" stroke-width="4"/><path d="M82 36 H64 C64 56 73 65 84 65 M138 36 H156 C156 56 147 65 136 65" fill="none" stroke="#d6b263" stroke-width="3.5"/><rect x="103" y="84" width="14" height="14" fill="#d6b263"/><rect x="86" y="98" width="48" height="8" rx="3" fill="#d6b263"/></svg>`;
+      const artBall = `<svg viewBox="0 0 220 120" width="240" height="130"><rect width="220" height="120" rx="12" fill="#101822" stroke="#d6b263" stroke-opacity="0.35"/><circle cx="110" cy="60" r="36" fill="#eef1f5" stroke="#d6b263" stroke-width="3"/><polygon points="110,40 124,52 119,69 101,69 96,52" fill="#121a24"/></svg>`;
+      const artCompass = `<svg viewBox="0 0 220 120" width="240" height="130"><rect width="220" height="120" rx="12" fill="#101822" stroke="#d6b263" stroke-opacity="0.35"/><circle cx="110" cy="60" r="38" fill="none" stroke="#d6b263" stroke-width="3"/><polygon points="110,28 119,60 110,92 101,60" fill="#38b288"/><circle cx="110" cy="60" r="5" fill="#d6b263"/></svg>`;
+      const artScroll = `<svg viewBox="0 0 220 120" width="240" height="130"><rect width="220" height="120" rx="12" fill="#101822" stroke="#d6b263" stroke-opacity="0.35"/><rect x="56" y="26" width="108" height="68" rx="8" fill="#1b2634" stroke="#d6b263" stroke-width="2.5"/><line x1="74" y1="46" x2="146" y2="46" stroke="#d6b263" stroke-width="3"/><line x1="74" y1="62" x2="136" y2="62" stroke="#9aa7b8" stroke-width="3"/><line x1="74" y1="78" x2="122" y2="78" stroke="#9aa7b8" stroke-width="3"/></svg>`;
+      const artAtom = `<svg viewBox="0 0 220 120" width="240" height="130"><rect width="220" height="120" rx="12" fill="#101822" stroke="#d6b263" stroke-opacity="0.35"/><ellipse cx="110" cy="60" rx="46" ry="17" fill="none" stroke="#d6b263" stroke-width="2.5" transform="rotate(25 110 60)"/><ellipse cx="110" cy="60" rx="46" ry="17" fill="none" stroke="#38b288" stroke-width="2.5" transform="rotate(-25 110 60)"/><circle cx="110" cy="60" r="7" fill="#d6b263"/></svg>`;
+      const artPad = `<svg viewBox="0 0 220 120" width="240" height="130"><rect width="220" height="120" rx="12" fill="#101822" stroke="#d6b263" stroke-opacity="0.35"/><rect x="52" y="34" width="116" height="52" rx="22" fill="#1a2431" stroke="#d6b263" stroke-width="2.5"/><path d="M78 52 V68 M70 60 H86" stroke="#eef1f5" stroke-width="4" stroke-linecap="round"/><circle cx="136" cy="54" r="5" fill="#38b288"/><circle cx="148" cy="64" r="5" fill="#d6b263"/></svg>`;
+      const artCar = `<svg viewBox="0 0 220 120" width="240" height="130"><rect width="220" height="120" rx="12" fill="#101822" stroke="#d6b263" stroke-opacity="0.35"/><path d="M46 74 L60 52 L92 48 L138 48 L166 56 L176 74 Z" fill="none" stroke="#d6b263" stroke-width="3"/><circle cx="76" cy="78" r="11" fill="#101822" stroke="#eef1f5" stroke-width="3"/><circle cx="150" cy="78" r="11" fill="#101822" stroke="#eef1f5" stroke-width="3"/></svg>`;
+      const artCode = `<svg viewBox="0 0 220 120" width="240" height="130"><rect width="220" height="120" rx="12" fill="#101822" stroke="#d6b263" stroke-opacity="0.35"/><text x="110" y="72" text-anchor="middle" fill="#d6b263" font-size="34" font-family="monospace" font-weight="700">&lt;/&gt;</text></svg>`;
+
+      const CATEGORIES = [
+        { id: "history", name: "تاريخ", desc: "أحداث وحضارات" },
+        { id: "football", name: "كرة قدم", desc: "بطولات ونجوم" },
+        { id: "flags", name: "أعلام ودول", desc: "خرائط وعواصم" },
+        { id: "cars", name: "محركات", desc: "تقنيات وصناعة" },
+        { id: "games", name: "ألعاب فيديو", desc: "مفاهيم وشخصيات" },
+        { id: "scientists", name: "العلماء", desc: "اكتشافات وعلوم" },
+        { id: "geography", name: "جغرافيا", desc: "بحار وجبال" },
+        { id: "culture", name: "ثقافة عربية", desc: "أدب وتراث" },
+        { id: "tech", name: "تقنية وذكاء", desc: "برمجة وشبكات" },
+        { id: "general", name: "ذكاء عام", desc: "ألغاز ومعلومات" }
+      ];
+
+      const templates = {
+        history: [
+          ["في أي قرن بدأت النهضة الأوروبية تقريباً؟", "القرن الرابع عشر الميلادي", artScroll],
+          ["ما اسم الحضارة التي بنت مدينة البتراء؟", "الأنباط", artScroll],
+          ["من هو القائد الذي فتح الأندلس عام 711م؟", "طارق بن زياد"],
+          ["ما أقدم نظام كتابة معروف في التاريخ؟", "الكتابة المسمارية"],
+          ["أي معاهدة أنهت الحرب العالمية الأولى؟", "معاهدة فرساي"],
+          ["ما اسم السفينة التي غرقت في رحلتها الأولى عام 1912؟", "تيتانيك"],
+          ["من مؤسس الدولة العباسية؟", "أبو العباس السفاح"],
+          ["في أي عام سقط جدار برلين؟", "1989م"],
+          ["ما اسم الإمبراطورية التي حكمت جبال الأنديز؟", "الإنكا"],
+          ["أي مدينة كانت عاصمة الدولة الأموية؟", "دمشق"],
+          ["ما اسم الحجر الذي ساعد في فك رموز الهيروغليفية؟", "حجر رشيد"],
+          ["في أي عام هبط الإنسان لأول مرة على القمر؟", "1969م"]
+        ],
+        football: [
+          ["ما النادي الأكثر تتويجاً بالبطولة الأوروبية للأندية؟", "ريال مدريد", artTrophy],
+          ["كم عدد لاعبي الفريق الواحد داخل الملعب؟", "11 لاعباً", artBall],
+          ["أي منتخب فاز بكأس العالم 2022؟", "الأرجنتين", artTrophy],
+          ["من اللاعب الملقب بالظاهرة البرازيلية؟", "رونالدو نازاريو"],
+          ["في أي دولة أُقيمت كأس العالم 2010؟", "جنوب أفريقيا"],
+          ["ما اسم الملعب التاريخي في برشلونة؟", "كامب نو"],
+          ["من سجل هدف الفوز لألمانيا في نهائي 2014؟", "ماريو غوتزه"],
+          ["كم مرة حققت البرازيل كأس العالم؟", "5 مرات"],
+          ["ما أول منتخب عربي تأهل لربع نهائي كأس العالم؟", "المغرب"],
+          ["من هو الهداف التاريخي لكأس العالم؟", "ميروسلاف كلوزه"],
+          ["أي جائزة فردية تُمنح لأفضل لاعب في العالم؟", "الكرة الذهبية"],
+          ["ما اسم البطولة القارية للمنتخبات الأوروبية؟", "يورو"]
+        ],
+        flags: [
+          ["ما عاصمة أستراليا؟", "كانبرا", artCompass],
+          ["ما الدولة التي تضم أكبر عدد من الجزر؟", "السويد", artCompass],
+          ["ما عاصمة كندا؟", "أوتاوا"],
+          ["أي دولة تُعرف بأرض الألف بحيرة؟", "فنلندا"],
+          ["ما عاصمة البرازيل؟", "برازيليا"],
+          ["أي دولة تفصل بين قارتين عبر مضيق البوسفور؟", "تركيا"],
+          ["ما عملة اليابان الرسمية؟", "الين"],
+          ["ما أكبر دولة عربية من حيث المساحة؟", "الجزائر"],
+          ["ما عاصمة سويسرا؟", "برن"],
+          ["أي دولة لها أطول ساحل في العالم؟", "كندا"],
+          ["ما عاصمة المغرب؟", "الرباط"],
+          ["ما المضيق الذي يفصل إسبانيا عن المغرب؟", "مضيق جبل طارق"]
+        ],
+        cars: [
+          ["ما وظيفة التيربو في المحرك؟", "زيادة ضغط الهواء الداخل للاسطوانات", artCar],
+          ["ما نوع المحرك الذي لا يعتمد على شمعات إشعال؟", "محرك الديزل", artCar],
+          ["ما اسم نظام منع انغلاق المكابح؟", "ABS"],
+          ["ما الدولة التي تشتهر بصناعة سيارات فولفو؟", "السويد"],
+          ["ما المقصود بـ EV في عالم السيارات؟", "سيارة كهربائية"],
+          ["ما اسم الحلبة الأشهر لسباقات الفورمولا 1 في موناكو؟", "مونت كارلو"],
+          ["ما العنصر الرئيسي في بطاريات السيارات الكهربائية الحديثة؟", "الليثيوم"],
+          ["ما وظيفة ناقل الحركة (القير)؟", "ملاءمة عزم المحرك وسرعة العجلات"],
+          ["ماذا تعني وحدة PS أو HP في المحركات؟", "القدرة الحصانية"],
+          ["ما الدولة التي يقع فيها مقر شركة بورشه؟", "ألمانيا"],
+          ["ما الفائدة الأساسية من الإطارات الشتوية؟", "تحسين التماسك في البرودة والثلج"],
+          ["ما اسم التقنية التي تستعيد الطاقة أثناء الكبح؟", "الكبح المتجدد"]
+        ],
+        games: [
+          ["ما اسم البطل الخارق في سلسلة God of War؟", "كريتوس", artPad],
+          ["ما اسم الشخصية الرئيسية في سلسلة Zelda؟", "لينك", artPad],
+          ["أي لعبة تشتهر ببناء العوالم بالمكعبات؟", "ماينكرافت"],
+          ["في أي لعبة يجمع اللاعبون كائنات باسم بوكيمون؟", "بوكيمون"],
+          ["ما اسم القنفذ الأزرق السريع في الألعاب؟", "سونيك"],
+          ["أي نمط لعب يعتمد على بقاء آخر لاعب أو فريق؟", "باتل رويال"],
+          ["ما اسم المدينة الخيالية المرتبطة بباتمان؟", "غوثام"],
+          ["ما اسم محرك الألعاب الشهير من شركة Epic؟", "أنريل إنجين"],
+          ["ما المقصود بمعدل الإطارات FPS؟", "عدد الصور المعروضة في الثانية"],
+          ["ما وظيفة زر الـ V-Sync؟", "مزامنة الإطارات مع تردد الشاشة"],
+          ["ما الفرق الأساسي بين RPG و FPS؟", "تقمص الأدوار مقابل التصويب بالمنظور الأول"],
+          ["ما المقصود بـ Co-op في الألعاب؟", "اللعب التعاوني"]
+        ],
+        scientists: [
+          ["من مكتشف الجاذبية وقوانين الحركة؟", "إسحاق نيوتن", artAtom],
+          ["من صاحب نظرية النسبية؟", "ألبرت أينشتاين", artAtom],
+          ["من اكتشف البنسلين؟", "ألكسندر فليمنغ"],
+          ["ما العنصر الكيميائي الذي رمزه Au؟", "الذهب"],
+          ["من عالم الكيمياء الذي وضع الجدول الدوري؟", "ديمتري مندليف"],
+          ["ما اسم الجهاز الذي يقيس الزلازل؟", "السيزموغراف"],
+          ["من اخترع المصباح الكهربائي العملي؟", "توماس إديسون"],
+          ["ما أسرع شيء معروف في الكون؟", "الضوء"],
+          ["ما الغاز الأكثر وفرة في الغلاف الجوي للأرض؟", "النيتروجين"],
+          ["من العالم المسلم الملقب بشيخ الرياضيات؟", "الخوارزمي"],
+          ["ما وحدة قياس المقاومة الكهربائية؟", "الأوم"],
+          ["من اكتشف الأشعة السينية؟", "فيلهلم رونتغن"]
+        ],
+        geography: [
+          ["ما أطول نهر في العالم؟", "النيل", artCompass],
+          ["ما أعلى قمة جبلية في العالم؟", "إيفرست", artCompass],
+          ["ما أكبر محيط على وجه الأرض؟", "المحيط الهادئ"],
+          ["ما أعمق نقطة في المحيطات؟", "خندق ماريانا"],
+          ["أي قارة لا تحتوي على صحراء؟", "أوروبا"],
+          ["ما المضيق الذي يربط البحر الأحمر بخليج عدن؟", "باب المندب"],
+          ["ما أكبر صحراء حارة في العالم؟", "الصحراء الكبرى"],
+          ["في أي قارة تقع جبال الألب؟", "أوروبا"],
+          ["ما البحر الذي يفصل بين أوروبا وآسيا جزئياً؟", "البحر الأسود"],
+          ["ما أصغر قارة من حيث المساحة؟", "أستراليا"],
+          ["ما اسم الظاهرة التي تغير تيارات المحيط في الباسيفيك؟", "النينيو"],
+          ["ما خط العرض الذي يقسم الأرض إلى نصفين؟", "خط الاستواء"]
+        ],
+        culture: [
+          ["من مؤلف رواية موسم الهجرة إلى الشمال؟", "الطيب صالح", artScroll],
+          ["ما البحر الشعري الذي يُعرف ببحر الخليل؟", "البحر الطويل", artScroll],
+          ["ما معنى كلمة «الغضنفر»؟", "الأسد"],
+          ["من لُقب بشاعر النيل؟", "حافظ إبراهيم"],
+          ["ما أقدم جامعة ما زالت تعمل وفق منظمة اليونسكو؟", "القرويين"],
+          ["ما المقصود بـ «بيت الحكمة»؟", "مؤسسة علمية وترجمة في بغداد"],
+          ["من صاحب ديوان المتنبي؟", "أبو الطيب المتنبي"],
+          ["ما اسم الكتاب المشهور لابن خلدون؟", "المقدمة"],
+          ["ما معنى «الترياق» قديماً؟", "الدواء المضاد للسم"],
+          ["في أي فن برع الخطاط ياقوت المستعصمي؟", "الخط العربي"],
+          ["ما اسم المعلقة التي تبدأ بقفا نبك؟", "معلقة امرئ القيس"],
+          ["ما أداة الكتابة القديمة المصنوعة من القصب؟", "القلم / اليراع"]
+        ],
+        tech: [
+          ["ماذا يعني اختصار HTML؟", "لغة ترميز النص التشعبي", artCode],
+          ["ما البروتوكول المسؤول عن تشفير تصفح الويب؟", "HTTPS", artCode],
+          ["ما ذاكرة الوصول العشوائي؟", "RAM"],
+          ["ما لغة البرمجة الأشهر لتطوير صفحات الويب التفاعلية؟", "جافا سكريبت"],
+          ["ماذا يعني اختصار IP؟", "عنوان بروتوكول الإنترنت"],
+          ["ما الفرق الأساسي بين TCP و UDP؟", "TCP يضمن التسليم والترتيب بينما UDP أسرع بدون ضمان"],
+          ["ما نظام التشغيل المبني على نواة مفتوحة المصدر؟", "لينكس"],
+          ["ماذا يعني اختصار API؟", "واجهة برمجة التطبيقات"],
+          ["ما وظيفة خادم DNS؟", "ترجمة أسماء المواقع إلى عناوين IP"],
+          ["ما نوع قاعدة البيانات الذي يعتمد على الجداول؟", "علائقية SQL"],
+          ["ما المقصود بـ CORS في المتصفحات؟", "سياسة مشاركة الموارد بين المصادر المختلفة"],
+          ["ما تقنية ضغط البيانات التي تحفظ ملفات متعددة؟", "ZIP"]
+        ],
+        general: [
+          ["كم عدد ألوان قوس المطر التقليدية؟", "7 ألوان", artAtom],
+          ["ما الكوكب المعروف بالكوكب الأحمر؟", "المريخ", artCompass],
+          ["كم عدد أيام السنة الكبيسة؟", "366 يوماً"],
+          ["ما أسرع حيوان بري؟", "الفهد"],
+          ["ما العضو المسؤول عن ضخ الدم في الجسم؟", "القلب"],
+          ["كم عدد أضلاع المثلث؟", "3 أضلاع"],
+          ["ما المعدن السائل في درجة حرارة الغرفة؟", "الزئبق"],
+          ["كم عدد الساعات في يومين؟", "48 ساعة"],
+          ["ما أكبر كوكب في المجموعة الشمسية؟", "المشتري"],
+          ["ما الفيتامين الذي ينتجه الجلد عند التعرض للشمس؟", "فيتامين د"],
+          ["كم عدد حروف اللغة العربية؟", "28 حرفاً"],
+          ["ما اسم العلم الذي يدرس النجوم والكواكب؟", "علم الفلك"]
+        ]
+      };
+
+      const levels = [
+        { pts: 200, label: "سهل" },
+        { pts: 200, label: "سهل" },
+        { pts: 600, label: "متوسط" },
+        { pts: 600, label: "متوسط" },
+        { pts: 900, label: "صعب" },
+        { pts: 900, label: "صعب" }
+      ];
+
+      const BANK = {};
+      CATEGORIES.forEach(cat => {
+        const list = templates[cat.id] || [];
+        BANK[cat.id] = list.map((item, idx) => ({
+          id: `${cat.id}_${idx}`,
+          q: item[0],
+          a: item[1],
+          svg: item[2] || null,
+          pts: levels[idx % levels.length].pts,
+          lvl: levels[idx % levels.length].label
+        }));
+      });
+
+      const defaultState = () => ({
+        teamA: "النمور",
+        teamB: "النجوم",
+        membersA: [],
+        membersB: [],
+        scoreA: 0,
+        scoreB: 0,
+        turn: "A",
+        selectedCats: ["history", "football", "flags", "cars", "games", "scientists"],
+        playedIds: [],
+        boardQuestions: {},
+        usedSlots: [],
+        logs: []
+      });
+
+      function safeGetStorage() {
+        try {
+          return window.localStorage;
+        } catch {
+          return null;
+        }
+      }
+
+      const storage = safeGetStorage();
+
+      function loadState() {
+        try {
+          if (!storage) return defaultState();
+          const raw = storage.getItem(STORAGE_KEY);
+          if (!raw) return defaultState();
+          const parsed = JSON.parse(raw);
+          return { ...defaultState(), ...(parsed && typeof parsed === "object" ? parsed : {}) };
+        } catch {
+          return defaultState();
+        }
+      }
+
+      function saveState() {
+        try {
+          if (storage) storage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {}
+      }
+
+      let state = loadState();
+      let activeSlot = null;
+      let timerInterval = null;
+      let secondsLeft = 30;
+      let timerRunning = false;
+
+      const $ = id => document.getElementById(id);
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, s => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[s]));
+      }
+
+      function showScreen(name) {
+        $("screenSetup").classList.toggle("active", name === "setup");
+        $("screenBoard").classList.toggle("active", name === "board");
+      }
+
+      function renderMembers() {
+        const renderChips = (arr, team) => (Array.isArray(arr) ? arr : []).map((m, i) =>
+          `<span class="chip">${escapeHtml(m)}<button type="button" data-remove-member="${team}" data-idx="${i}">×</button></span>`
+        ).join("");
+
+        $("membersAChips").innerHTML = renderChips(state.membersA, "A");
+        $("membersBChips").innerHTML = renderChips(state.membersB, "B");
+      }
+
+      function renderCategories() {
+        if (!Array.isArray(state.selectedCats)) state.selectedCats = [];
+        $("selectedCount").textContent = state.selectedCats.length;
+        const totalBank = Object.values(BANK).reduce((sum, arr) => sum + arr.length, 0);
+        const remaining = totalBank - new Set(state.playedIds || []).size;
+        $("poolStats").textContent = `البنك: ${totalBank} سؤال • جديد غير مستخدم: ${Math.max(0, remaining)}`;
+
+        $("categoriesGrid").innerHTML = CATEGORIES.map(cat => {
+          const active = state.selectedCats.includes(cat.id);
+          return `<button type="button" class="cat-card ${active ? "selected" : ""}" data-cat="${cat.id}">
+            <strong>${cat.name}</strong>
+            <small>${cat.desc} ${active ? "• مختارة" : ""}</small>
+          </button>`;
+        }).join("");
+      }
+
+      function renderScoreboard() {
+        $("boardTeamAName").textContent = state.teamA || "النمور";
+        $("boardTeamBName").textContent = state.teamB || "النجوم";
+        $("boardTeamAMembers").textContent = (state.membersA || []).join("، ") || "بدون أعضاء";
+        $("boardTeamBMembers").textContent = (state.membersB || []).join("، ") || "بدون أعضاء";
+        $("scoreA").textContent = state.scoreA;
+        $("scoreB").textContent = state.scoreB;
+
+        const isA = state.turn === "A";
+        $("cardTeamA").classList.toggle("turn", isA);
+        $("cardTeamB").classList.toggle("turn", !isA);
+        $("turnIndicator").textContent = `دور: ${isA ? state.teamA : state.teamB}`;
+
+        $("awardTeamABtn").textContent = `صح: ${state.teamA}`;
+        $("awardTeamBBtn").textContent = `صح: ${state.teamB}`;
+      }
+
+      function buildBoardQuestions() {
+        const playedSet = new Set(state.playedIds || []);
+        const boardQuestions = {};
+
+        state.selectedCats.forEach(catId => {
+          const pool = BANK[catId] || [];
+          const fresh = pool.filter(q => !playedSet.has(q.id));
+          const source = fresh.length >= 6 ? fresh : [...fresh, ...pool.filter(q => playedSet.has(q.id))];
+
+          const pickByLevel = (pts, count) => {
+            const matches = source.filter(q => q.pts === pts);
+            const shuffled = [...matches].sort(() => Math.random() - 0.5);
+            return shuffled.slice(0, count);
+          };
+
+          const chosen = [
+            ...pickByLevel(200, 2),
+            ...pickByLevel(600, 2),
+            ...pickByLevel(900, 2)
+          ];
+
+          while (chosen.length < 6 && source.length > 0) {
+            chosen.push(source[chosen.length % source.length]);
+          }
+
+          boardQuestions[catId] = chosen.slice(0, 6);
+        });
+
+        state.boardQuestions = boardQuestions;
+        state.usedSlots = [];
+      }
+
+      function renderBoard() {
+        renderScoreboard();
+        const usedSet = new Set(state.usedSlots || []);
+
+        $("boardGrid").innerHTML = (state.selectedCats || []).map(catId => {
+          const cat = CATEGORIES.find(c => c.id === catId);
+          const qs = (state.boardQuestions && state.boardQuestions[catId]) || [];
+          const buttons = qs.map((q, idx) => {
+            const slotKey = `${catId}:${idx}`;
+            const isUsed = usedSet.has(slotKey);
+            return `<button type="button" class="q-btn ${isUsed ? "used" : ""}" data-slot="${slotKey}">
+              <span class="pts">${q.pts}</span>
+              <span class="lvl">${q.lvl}</span>
+            </button>`;
+          }).join("");
+
+          return `<div>
+            <div class="col-head">${cat ? cat.name : catId}</div>
+            ${buttons}
+          </div>`;
+        }).join("");
+      }
+
+      function stopTimer() {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        timerRunning = false;
+      }
+
+      function startTimer() {
+        stopTimer();
+        timerRunning = true;
+        timerInterval = setInterval(() => {
+          secondsLeft -= 1;
+          $("timerDisplay").textContent = secondsLeft;
+          $("timerDisplay").classList.toggle("danger", secondsLeft <= 7);
+          if (secondsLeft <= 0) stopTimer();
+        }, 1000);
+      }
+
+      function openQuestion(slotKey) {
+        const parts = slotKey.split(":");
+        const catId = parts[0];
+        const idx = Number(parts[1]);
+        const q = ((state.boardQuestions && state.boardQuestions[catId]) || [])[idx];
+        if (!q) return;
+
+        activeSlot = slotKey;
+        const cat = CATEGORIES.find(c => c.id === catId);
+        $("qCatLabel").textContent = cat ? cat.name : catId;
+        $("qLvlLabel").textContent = ` • ${q.lvl} (${q.pts} نقطة)`;
+        $("qText").textContent = q.q;
+
+        if (q.svg) {
+          $("qVisual").style.display = "grid";
+          $("qVisual").innerHTML = q.svg;
+        } else {
+          $("qVisual").style.display = "none";
+          $("qVisual").innerHTML = "";
+        }
+
+        $("qAnswer").textContent = `الإجابة: ${q.a}`;
+        $("qAnswer").classList.remove("show");
+
+        secondsLeft = q.pts === 200 ? 25 : q.pts === 600 ? 35 : 45;
+        $("timerDisplay").textContent = secondsLeft;
+        $("timerDisplay").classList.remove("danger");
+
+        $("questionModal").classList.add("open");
+        startTimer();
+      }
+
+      function closeQuestion(teamKey) {
+        stopTimer();
+        if (activeSlot) {
+          const parts = activeSlot.split(":");
+          const catId = parts[0];
+          const idx = Number(parts[1]);
+          const q = ((state.boardQuestions && state.boardQuestions[catId]) || [])[idx];
+
+          if (q) {
+            if (teamKey === "A") state.scoreA += q.pts;
+            if (teamKey === "B") state.scoreB += q.pts;
+            if (!state.playedIds.includes(q.id)) state.playedIds.push(q.id);
+          }
+
+          if (!state.usedSlots.includes(activeSlot)) state.usedSlots.push(activeSlot);
+          state.turn = state.turn === "A" ? "B" : "A";
+          activeSlot = null;
+          saveState();
+          renderBoard();
+          renderCategories();
+        }
+        $("questionModal").classList.remove("open");
+      }
+
+      function renderLogs() {
+        const logs = Array.isArray(state.logs) ? state.logs : [];
+        const rows = logs.slice().reverse().map(log => {
+          const winner = log.scoreA === log.scoreB
+            ? "تعادل"
+            : log.scoreA > log.scoreB ? log.teamA : log.teamB;
+          return `<tr>
+            <td>${escapeHtml(log.date)}</td>
+            <td>${escapeHtml(log.teamA)} × ${escapeHtml(log.teamB)}</td>
+            <td>${log.scoreA} - ${log.scoreB}</td>
+            <td>${escapeHtml(winner)}</td>
+          </tr>`;
+        }).join("");
+        $("logsTableBody").innerHTML = rows || `<tr><td colspan="4" class="hint">لا توجد جلسات محفوظة بعد.</td></tr>`;
+      }
+
+      $("teamAName").value = state.teamA;
+      $("teamBName").value = state.teamB;
+
+      $("teamAName").addEventListener("input", e => { state.teamA = e.target.value.trim() || "النمور"; saveState(); renderScoreboard(); });
+      $("teamBName").addEventListener("input", e => { state.teamB = e.target.value.trim() || "النجوم"; saveState(); renderScoreboard(); });
+
+      $("addMemberA").addEventListener("click", () => {
+        const val = $("memberAInput").value.trim();
+        if (!val) return;
+        state.membersA.push(val);
+        $("memberAInput").value = "";
+        saveState();
+        renderMembers();
+      });
+
+      $("addMemberB").addEventListener("click", () => {
+        const val = $("memberBInput").value.trim();
+        if (!val) return;
+        state.membersB.push(val);
+        $("memberBInput").value = "";
+        saveState();
+        renderMembers();
+      });
+
+      document.addEventListener("click", e => {
+        const rm = e.target.closest("[data-remove-member]");
+        if (rm) {
+          const team = rm.dataset.removeMember;
+          const idx = Number(rm.dataset.idx);
+          if (team === "A") state.membersA.splice(idx, 1);
+          else state.membersB.splice(idx, 1);
+          saveState();
+          renderMembers();
+          return;
+        }
+
+        const catBtn = e.target.closest("[data-cat]");
+        if (catBtn) {
+          const id = catBtn.dataset.cat;
+          if (state.selectedCats.includes(id)) {
+            state.selectedCats = state.selectedCats.filter(x => x !== id);
+          } else if (state.selectedCats.length < 6) {
+            state.selectedCats.push(id);
+          }
+          saveState();
+          renderCategories();
+          return;
+        }
+
+        const slotBtn = e.target.closest("[data-slot]");
+        if (slotBtn) {
+          openQuestion(slotBtn.dataset.slot);
+          return;
+        }
+
+        const adjBtn = e.target.closest("[data-adj]");
+        if (adjBtn) {
+          const delta = Number(adjBtn.dataset.delta);
+          if (adjBtn.dataset.adj === "A") state.scoreA += delta;
+          else state.scoreB += delta;
+          saveState();
+          renderScoreboard();
+          return;
+        }
+
+        const setBtn = e.target.closest("[data-set]");
+        if (setBtn) {
+          if (setBtn.dataset.set === "A") {
+            const v = Number($("setScoreA").value);
+            if (!Number.isNaN(v)) state.scoreA = v;
+          } else {
+            const v = Number($("setScoreB").value);
+            if (!Number.isNaN(v)) state.scoreB = v;
+          }
+          saveState();
+          renderScoreboard();
+        }
+      });
+
+      $("randomCatsBtn").addEventListener("click", () => {
+        const ids = CATEGORIES.map(c => c.id).sort(() => Math.random() - 0.5);
+        state.selectedCats = ids.slice(0, 6);
+        saveState();
+        renderCategories();
+      });
+
+      $("startGameBtn").addEventListener("click", () => {
+        if (state.selectedCats.length !== 6) {
+          alert("اختر 6 فقرات بالضبط لبدء التحدي.");
+          return;
+        }
+        state.scoreA = 0;
+        state.scoreB = 0;
+        state.turn = "A";
+        buildBoardQuestions();
+        saveState();
+        renderBoard();
+        showScreen("board");
+      });
+
+      $("btnGoSetup").addEventListener("click", () => showScreen("setup"));
+      $("btnGoBoard").addEventListener("click", () => { renderBoard(); showScreen("board"); });
+      $("switchTurnBtn").addEventListener("click", () => { state.turn = state.turn === "A" ? "B" : "A"; saveState(); renderScoreboard(); });
+
+      $("finishMatchBtn").addEventListener("click", () => {
+        state.logs.push({
+          date: new Date().toLocaleString("ar-SA"),
+          teamA: state.teamA,
+          teamB: state.teamB,
+          scoreA: state.scoreA,
+          scoreB: state.scoreB
+        });
+        saveState();
+        alert("تم حفظ نتيجة الجلسة في سجل الأدمن.");
+      });
+
+      $("btnResetPlayed").addEventListener("click", () => {
+        if (!confirm("تصفير سجل الأسئلة المستخدمة؟")) return;
+        state.playedIds = [];
+        saveState();
+        renderCategories();
+      });
+
+      $("revealAnswerBtn").addEventListener("click", () => $("qAnswer").classList.add("show"));
+      $("toggleTimerBtn").addEventListener("click", () => timerRunning ? stopTimer() : startTimer());
+      $("closeQuestionBtn").addEventListener("click", () => closeQuestion(null));
+      $("awardTeamABtn").addEventListener("click", () => closeQuestion("A"));
+      $("awardTeamBBtn").addEventListener("click", () => closeQuestion("B"));
+      $("awardNoneBtn").addEventListener("click", () => closeQuestion(null));
+
+      $("btnOpenLogs").addEventListener("click", () => $("logsModal").classList.add("open"));
+      $("closeLogsBtn").addEventListener("click", () => $("logsModal").classList.remove("open"));
+      $("unlockLogsBtn").addEventListener("click", () => {
+        if ($("adminPinInput").value.trim() === ADMIN_PIN) {
+          $("logsContent").style.display = "block";
+          renderLogs();
+        } else {
+          alert("الرمز غير صحيح.");
+        }
+      });
+      $("clearLogsBtn").addEventListener("click", () => {
+        state.logs = [];
+        saveState();
+        renderLogs();
+      });
+
+      renderMembers();
+      renderCategories();
+      if (state.boardQuestions && Object.keys(state.boardQuestions).length) {
+        renderBoard();
+      }
+    })();
+  </script>
+</body>
+</html>
